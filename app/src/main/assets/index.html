@@ -173,7 +173,7 @@ td.ses{background:#fff3c4}
       <button id="bKopek" aria-pressed="true">Köpek</button>
       <button id="bKedi" aria-pressed="false">Kedi</button>
     </div>
-    <span id="status" class="grow">Taslak bu tablette otomatik tutuluyor</span>
+    <span id="status" class="grow">Taslak bu tablette otomatik tutuluyor</span><button type="button" id="bReconn" class="unses" hidden>Tekrar bağlan</button>
     <button id="bNew">Yeni hasta</button>
     <button id="bSave" class="primary">Drive'a kaydet</button>
   </div>
@@ -1068,9 +1068,21 @@ $("#bSave").addEventListener("click",save);
 $("#bNew").addEventListener("click",newPatient);
 setFinger(fingerOn);render();
 if(BK.settings){$("#bSet").hidden=false;$("#bSet").addEventListener("click",()=>BK.settings())}
-BK.init().catch(e=>{setStatus("Bağlantı kurulamadı: "+BK.errKind(e),"err")}).then(()=>{driveOk=!!BK.drive;ocrOk=!!BK.ocrOn;sesUI();renderFiles();renderDs();$("#libPanel").hidden=!(BK.kaynakListesi&&driveOk);if(BK.settings)$("#bSet").hidden=false;updPending();document.querySelectorAll("[data-ocr]").forEach(el=>showOcr(el.dataset.ocr));
+/* sunucuya bağlanma: geçici bir kopuklukta sesli doldurma ve kaynak araması kaybolmasın diye yeniden dener */
+let conning=false,connFailed=false;
+async function connect(manual){if(conning)return;conning=true;$("#bReconn").hidden=true;let err=null,tried=0;const n=manual?1:3;
+  for(let i=0;i<n;i++){tried=i;try{await BK.init();err=null;break}catch(e){err=e;if(i<n-1){setStatus(`Sunucuya bağlanılamadı, yeniden deneniyor (${i+2}/${n})…`,"err");await new Promise(r=>setTimeout(r,i?6000:2500))}}}
+  conning=false;
+  if(err){connFailed=true;setStatus("Bağlantı kurulamadı: "+BK.errKind(err)+" · sesli doldurma ve kaynak araması bağlantı gelince açılır","err");$("#bReconn").hidden=false}
+  else if(connFailed||manual||tried>0){connFailed=false;setStatus(BK.drive?"Sunucuya bağlanıldı":"Taslak bu tablette otomatik tutuluyor")}
+  afterConnect()}
+$("#bReconn").addEventListener("click",()=>connect(true));
+window.addEventListener("online",()=>{if(!driveOk)connect()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!driveOk&&connFailed)connect()});
+connect();
+function afterConnect(){driveOk=!!BK.drive;ocrOk=!!BK.ocrOn;sesUI();renderFiles();renderDs();$("#libPanel").hidden=!(BK.kaynakListesi&&driveOk);if(BK.settings)$("#bSet").hidden=false;updPending();document.querySelectorAll("[data-ocr]").forEach(el=>showOcr(el.dataset.ocr));
   if(driveOk)loadRecent();else{const ul=$("#recent");ul.innerHTML="";const li=document.createElement("li");li.className="note";li.textContent=BK.noDrive;ul.append(li)}
-  if(ocrOk&&pendingList().length)scheduleOcr()});
+  if(ocrOk&&pendingList().length)scheduleOcr()}
 }
 
 </script>
